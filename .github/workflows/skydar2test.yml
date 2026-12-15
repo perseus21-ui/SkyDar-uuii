@@ -1,0 +1,38 @@
+name: Build SkyDar 2.0 Test
+on:
+  workflow_dispatch:
+  push:
+    paths: ['skydar2test*', '.github/workflows/skydar2test.yml']
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Prepare project
+        run: |
+          mkdir -p app/www
+          cp skydar2test.html app/www/index.html
+          cp skydar2test-setup.js app/setup.js
+          cd app
+          echo '{"name":"skydar","version":"1.0.0","dependencies":{"leaflet":"^1.9.4","@capacitor/android":"^8.0.0","@capacitor/core":"^8.0.0","@capacitor/local-notifications":"^8.0.0"},"devDependencies":{"@capacitor/cli":"^8.0.0"}}' > package.json
+          echo '{"appId":"com.skydar2test.app","appName":"SkyDar 2.0 Test","webDir":"www","plugins":{"CapacitorHttp":{"enabled":true}}}' > capacitor.config.json
+      - run: cd app && npm install && cp -r node_modules/leaflet/dist/. www/ && npx cap add android && node setup.js && npx cap sync android
+      - name: App icon
+        run: |
+          mkdir -p app/assets
+          cp skydar2-icon.png app/assets/icon-only.png
+          cp skydar2-icon-fg.png app/assets/icon-foreground.png
+          cp skydar2-icon-bg.png app/assets/icon-background.png
+          cd app && npx @capacitor/assets generate --android --iconBackgroundColor '#0f1e2b'
+      - run: cd app/android && chmod +x gradlew && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v6
+        with:
+          name: skydar2test-apk
+          path: app/android/app/build/outputs/apk/debug/app-debug.apk
